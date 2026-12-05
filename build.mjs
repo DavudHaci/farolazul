@@ -72,6 +72,7 @@ function layout({ path, title, description, navKey, body, jsonLd }) {
   <meta name="description" content="${esc(description)}">
   <meta name="theme-color" content="#10284d">
   <meta name="robots" content="index, follow">
+  <meta name="google-site-verification" content="4TDbujq06adAij4GnQlr6gKWdGF_7edxFSa9BkO_cgo">
   <meta property="og:locale" content="pt_PT">
   <meta property="og:title" content="${esc(title)}">
   <meta property="og:description" content="${esc(description)}">
