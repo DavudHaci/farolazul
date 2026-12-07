@@ -34,26 +34,61 @@
   });
 
   var dialog = document.getElementById("age");
-  if (!dialog || !dialog.showModal) return;
-  var ok = false;
-  try { ok = localStorage.getItem("farol-18") === "1"; } catch (e) { ok = false; }
-  if (!ok) dialog.showModal();
+  if (dialog) {
+    var confirmed = false;
+    try { confirmed = localStorage.getItem("farol-18") === "1"; } catch (e) { confirmed = false; }
 
-  var yes = document.getElementById("age-yes");
-  if (yes) {
-    yes.addEventListener("click", function () {
-      try { localStorage.setItem("farol-18", "1"); } catch (e) {}
-      dialog.close();
+    function lockAge() {
+      document.body.classList.add("age-locked");
+      if (!dialog.open) {
+        if (typeof dialog.show === "function") dialog.show();
+        else dialog.setAttribute("open", "");
+      }
+    }
+
+    function unlockAge() {
+      document.body.classList.remove("age-locked");
+      if (dialog.open && typeof dialog.close === "function") dialog.close();
+      else dialog.removeAttribute("open");
+    }
+
+    dialog.addEventListener("cancel", function (event) {
+      event.preventDefault();
     });
+    dialog.addEventListener("close", function () {
+      var still = false;
+      try { still = localStorage.getItem("farol-18") === "1"; } catch (e) { still = false; }
+      if (!still) lockAge();
+    });
+
+    if (!confirmed) lockAge();
+
+    var yes = document.getElementById("age-yes");
+    if (yes) {
+      yes.addEventListener("click", function () {
+        try { localStorage.setItem("farol-18", "1"); } catch (e) {}
+        unlockAge();
+      });
+    }
   }
 
   var form = document.getElementById("contact-form");
   if (form) {
+    var sent = document.getElementById("contact-sent");
+
     form.addEventListener("submit", function (event) {
       event.preventDefault();
-      var sent = document.getElementById("contact-sent");
-      if (sent) sent.style.display = "block";
-      form.reset();
+      var email = form.getAttribute("data-email");
+      var body = "Nome: " + form.nome.value + "\nEmail: " + form.email.value + "\n\n" + form.mensagem.value;
+      var href = "mailto:" + email
+        + "?subject=" + encodeURIComponent("Contacto — Farol Azul")
+        + "&body=" + encodeURIComponent(body);
+      window.location.href = href;
+      if (sent) {
+        sent.classList.remove("is-error");
+        sent.style.display = "block";
+        sent.textContent = "O teu programa de email abriu com a mensagem para " + email + ". Envia-a a partir daí. Se não abriu, escreve diretamente para esse endereço.";
+      }
     });
   }
 })();

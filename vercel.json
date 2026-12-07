@@ -1,0 +1,21 @@
+{
+  "redirects": [
+    {
+      "source": "/index.html",
+      "has": [{ "type": "host", "value": "www.guiafarolazul.com" }],
+      "destination": "https://guiafarolazul.com/",
+      "permanent": true
+    },
+    {
+      "source": "/:path*",
+      "has": [{ "type": "host", "value": "www.guiafarolazul.com" }],
+      "destination": "https://guiafarolazul.com/:path*",
+      "permanent": true
+    },
+    {
+      "source": "/index.html",
+      "destination": "/",
+      "permanent": true
+    }
+  ]
+}

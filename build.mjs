@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from "fs";
 import { dirname, join } from "path";
 import { brands, consulted, consultedLabel } from "./data/brands.mjs";
+import { publisher } from "./data/publisher.mjs";
 
 const rootDir = dirname(new URL(import.meta.url).pathname);
 const ORIGIN = process.env.SITE_ORIGIN || "https://guiafarolazul.com";
@@ -9,6 +10,33 @@ const ICAD = "https://www.icad.pt/";
 const SNS = "https://www.sns24.gov.pt/pt/tema/dependencias/perturbacao-de-jogo/";
 const JA = "https://jogadoresanonimos.com.pt/";
 const GUIA = "https://www.srij.turismodeportugal.pt/sites/default/files/2024-12/guia_jogo_responsavel_site.pdf";
+
+function publisherFacts() {
+  const rows = [
+    ["Designação editorial", publisher.tradeName],
+    ["Domínio", publisher.domain],
+    ["Atividade", "Guia editorial e publicidade de afiliado. Não é um operador de jogo."],
+    ["Nome jurídico", publisher.legalName],
+    ["Forma jurídica", publisher.legalForm],
+    ["País de estabelecimento", publisher.country],
+    ["Identificação fiscal", publisher.taxId],
+    ["Morada", publisher.address],
+    ["Email de contacto", publisher.email],
+    ["Alojamento", publisher.hosting]
+  ];
+  return `<dl class="facts">${rows.filter((row) => row[1]).map(([label, value]) => {
+    const dd = label.startsWith("Email")
+      ? `<a href="mailto:${esc(value)}">${esc(value)}</a>`
+      : esc(value);
+    return `<div><dt>${esc(label)}</dt><dd>${dd}</dd></div>`;
+  }).join("")}</dl>`;
+}
+
+function editorName() {
+  return publisher.legalName
+    ? `${publisher.legalName}, sob a designação editorial ${publisher.tradeName}`
+    : `o titular do domínio ${publisher.domain}, sob a designação editorial ${publisher.tradeName}`;
+}
 
 const esc = (value) => String(value).replace(/[&<>"']/g, (char) => ({
   "&": "&amp;",
@@ -30,8 +58,10 @@ function asset(path, file) {
 
 function href(path, target) {
   if (target.startsWith("http")) return target;
-  const prefix = depthOf(path) ? "../" : "";
-  return prefix + target;
+  const prefix = depthOf(path) ? "../" : "./";
+  if (target === "index.html") return depthOf(path) ? "../" : "./";
+  if (target.startsWith("index.html#")) return `${prefix}${target.slice("index.html".length)}`;
+  return `${depthOf(path) ? "../" : ""}${target}`;
 }
 
 const nav = [
@@ -137,7 +167,7 @@ function layout({ path, title, description, navKey, body, jsonLd }) {
           </ul>
         </div>
       </div>
-      <p class="colophon">Consulta à ficha pública do SRIJ em ${consultedLabel}. Os quadrados coloridos são monogramas desenhados pelo Farol Azul, não os logótipos das marcas. Confirma licenças e ofertas no dia em que jogas.</p>
+      <p class="colophon">Editor: ${esc(publisher.tradeName)} · ${esc(publisher.domain)} · <a href="mailto:${esc(publisher.email)}">${esc(publisher.email)}</a>. Consulta à ficha pública do SRIJ em ${consultedLabel}. Os quadrados coloridos são monogramas desenhados pelo Farol Azul, não os logótipos das marcas. Confirma licenças e ofertas no dia em que jogas.</p>
     </div>
   </footer>
   <dialog id="age" aria-labelledby="age-title">
@@ -472,9 +502,9 @@ function divulgacao() {
       <li>Não compra um texto diferente para um motor de pesquisa e para ti. A página que lês é a página que existe.</li>
     </ul>
     <h2>Como a ligação está marcada</h2>
-    <p>As saídas para operadores usam <code>rel="sponsored"</code>. Abrem o domínio oficial .pt publicado pelo SRIJ. Quando substituires o endereço por uma ligação com o teu identificador de afiliado, o destino tem de continuar a ser esse domínio, sem página intermédia que mostre outra coisa ao Google.</p>
-    <h2>Quem manda no anúncio</h2>
-    <p>Se este domínio for usado em Google Ads para promover jogo em Portugal, a conta de anúncios precisa de certificação da Google para conteúdo que promove jogo. O site, por si, não substitui essa certificação. O rodapé declara que as saídas de jogo vão só para entidades licenciadas em Portugal. Mantém essa frase visível.</p>
+    <p>As saídas para operadores usam <code>rel="sponsored"</code>. Abrem o domínio oficial .pt publicado pelo SRIJ. Se a ligação incluir um identificador de afiliado, o destino continua a ser esse domínio. Não há página intermédia com um texto diferente para um motor de pesquisa e para uma pessoa.</p>
+    <h2>Anúncios</h2>
+    <p>Anúncios pagos a este domínio, se existirem, dependem da certificação da Google para conteúdo que promove jogo. O site não substitui essa certificação. O rodapé declara que as saídas de jogo vão só para entidades licenciadas em Portugal. A página que uma pessoa lê é a mesma que um sistema de revisão recebe: não há versão alternativa do conteúdo de jogo.</p>
   </article>`;
   return layout({
     path: "divulgacao.html",
@@ -486,25 +516,43 @@ function divulgacao() {
 }
 
 function sobre() {
+  const org = {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    name: publisher.legalName || publisher.tradeName,
+    alternateName: publisher.tradeName,
+    url: `${publisher.origin}/`,
+    email: publisher.email,
+    description: "Guia editorial de casinos e apostas com licença do SRIJ em Portugal. Não é um operador de jogo."
+  };
+  if (publisher.country || publisher.address) {
+    org.address = {
+      "@type": "PostalAddress",
+      streetAddress: publisher.address || undefined,
+      addressCountry: publisher.country || undefined
+    };
+  }
   const body = `<article class="wrap prose">
     ${crumbs("sobre.html", [["index.html", "Início"], ["sobre.html", "Sobre"]])}
     <p class="kicker">Quem publica</p>
     <h1>Um farol, não uma mesa.</h1>
-    <p class="lede">O Farol Azul é um projeto editorial para quem, em Portugal, quer ver marcas de jogo licenciado sem atravessar um nevoeiro de «melhor bónus». O desenho parte do azulejo: um quadrado, uma letra, um número de licença. No telemóvel, a marca lê-se de longe.</p>
+    <p class="lede">O Farol Azul é o guia editorial de ${esc(publisher.domain)} para quem, em Portugal, quer ver marcas de jogo licenciado sem atravessar um nevoeiro de «melhor bónus». O desenho parte do azulejo: um quadrado, uma letra, um número de licença. No telemóvel, a marca lê-se de longe.</p>
     <h2>O que somos</h2>
-    <p>Um site de comparação e de informação. Não exploramos jogos, não guardamos saldos e não pedimos documentos de identidade. A redação trabalha sobre fontes públicas, em primeiro lugar o registo do SRIJ.</p>
+    <p>Um sítio de comparação e de informação. Quem o explora é ${editorName()}. Não exploramos jogos, não guardamos saldos e não pedimos documentos de identidade. A redação trabalha sobre fontes públicas, em primeiro lugar o registo do SRIJ. A ordem das marcas é alfabética. Uma comissão de afiliado, quando existe, está identificada e não muda o preço para quem joga.</p>
     <h2>O que não somos</h2>
-    <p>Não somos o SRIJ, não somos o ICAD e não representamos nenhuma das marcas. Os nomes das salas usam-se para as identificar. Os monogramas são nossos, para não pores o dedo num logótipo oficial copiado.</p>
-    <h2>Antes de ires para anúncios</h2>
-    <p>Substitui, na política de privacidade e nesta página, o nome jurídico, o NIF e o endereço de quem explora o domínio. Sem isso, a página diz «redação do Farol Azul» como controlador provisório. Serve para o modelo. Não serve para uma certificação.</p>
-    <p><a href="contacto.html">Escrever à redação</a> · <a href="divulgacao.html">Ler a divulgação de afiliados</a></p>
+    <p>Não somos um casino, não somos o SRIJ, não somos o ICAD e não representamos nenhuma das marcas. Os nomes das salas usam-se para as identificar. Os monogramas são nossos, para não pores o dedo num logótipo oficial copiado.</p>
+    <h2>Identificação do editor</h2>
+    <p>Estes são os dados públicos de quem explora o domínio. O responsável pelo tratamento de dados pessoais é o mesmo editor, contactável pelo email abaixo e pela página de contacto.</p>
+    ${publisherFacts()}
+    <p><a href="contacto.html">Escrever à redação</a> · <a href="divulgacao.html">Ler a divulgação de afiliados</a> · <a href="privacidade.html">Privacidade</a></p>
   </article>`;
   return layout({
     path: "sobre.html",
     title: "Sobre o Farol Azul",
-    description: "Projeto editorial que compara marcas de jogo com licença do SRIJ. Não é um operador de casino.",
+    description: "Quem publica o guiafarolazul.com: guia editorial de marcas com licença do SRIJ. Não é um operador de casino.",
     navKey: "",
-    body
+    body,
+    jsonLd: org
   });
 }
 
@@ -513,20 +561,27 @@ function privacidade() {
     ${crumbs("privacidade.html", [["index.html", "Início"], ["privacidade.html", "Privacidade"]])}
     <p class="kicker">Dados</p>
     <h1>Privacidade.</h1>
-    <p>Responsável pelo tratamento neste modelo: redação do Farol Azul. Antes de publicar a sério, identifica aqui a pessoa coletiva, o NIF, o endereço e um email de privacidade. Essa identificação é a do controlador, não a de um operador de jogo.</p>
-    <h2>O que este modelo guarda no teu aparelho</h2>
-    <p>A confirmação dos 18 anos fica em <code>localStorage</code>, na chave <code>farol-18</code>, no teu navegador. Não é enviada para um servidor nosso. Podes apagá-la limpando os dados do site. Não usamos, nesta versão, cookies de análise, pixels de publicidade nem contas de redes sociais.</p>
+    <p>O responsável pelo tratamento é ${editorName()}. Não é um operador de jogo. Podes exercer os teus direitos por <a href="mailto:${esc(publisher.email)}">${esc(publisher.email)}</a> ou pela página de contacto.</p>
+    ${publisherFacts()}
+    <h2>Confirmação de idade</h2>
+    <p>A resposta «tenho 18 anos ou mais» fica apenas no teu navegador, em <code>localStorage</code>, na chave <code>farol-18</code>. Não é enviada para um servidor nosso. A base é o interesse legítimo em não tratar o acesso a conteúdo de jogo como se fosse para um menor, e a memória local serve só para não repetir a pergunta. Podes apagá-la limpando os dados do sítio. O texto das páginas está no HTML para toda a gente: a pergunta não cria uma segunda versão do conteúdo.</p>
     <h2>Formulário de contacto</h2>
-    <p>O formulário de contacto deste modelo não transmite a mensagem. Mostra um aviso e pára. Quando o ligares a um email ou a um serviço, diz nesse momento que dados recebes, para quê e por quanto tempo os guardas. A base será o teu pedido (medidas pré-contratuais ou interesse legítimo em responder, conforme o caso) e terás de o escrever com o teu advogado se a operação for comercial.</p>
-    <h2>Ligações de saída</h2>
-    <p>Ao abrires o site de um operador, passas a estar no domínio dele. A política de privacidade que passa a contar é a desse operador, que vai pedir dados de conta, incluindo identificação, porque a lei do jogo portuguesa o exige a quem explora a sala. Nós não recebemos esses documentos.</p>
+    <p>O formulário abre o teu programa de email com o nome, o endereço e a mensagem, dirigidos a ${esc(publisher.email)}. A mensagem só sai quando a envias nesse programa. Não passa por um servidor deste sítio. A finalidade é responder ao pedido. A base é o teu pedido, o artigo 6.º, n.º 1, alínea b), do RGPD, ou, quando não haja um pedido contratual, o interesse legítimo em responder, alínea f). O que chegar à caixa fica só para responder e para registo do pedido, e é apagado o mais tardar 12 meses depois da última mensagem dessa troca, salvo se a lei obrigar a conservar por mais tempo.</p>
+    <h2>O que não está instalado</h2>
+    <p>Neste sítio não há etiqueta de conversão do Google Ads, cookie de análise, pixel de rede social nem conta de publicidade a recolher o teu comportamento. Se algum destes meios passar a existir, esta página é atualizada antes de começar a recolher dados. Os que não forem estritamente necessários só arrancam depois de consentimento.</p>
+    <h2>Ligações de afiliado</h2>
+    <p>Os botões para operadores usam <code>rel="sponsored"</code> e abrem o domínio oficial .pt. O endereço pode incluir um identificador de afiliado, para o operador saber que a visita veio deste sítio. Esse identificador não é o teu nome. Nós não colocamos pixels nossos na página do operador e não recebemos os documentos de identificação que a sala te pedir. A partir do clique, os cookies e a política que contam são os do operador.</p>
+    <h2>Alojamento</h2>
+    <p>O sítio é servido por um prestador de alojamento contratado pelo editor${publisher.hosting ? `: ${esc(publisher.hosting)}` : ""}. Esse prestador pode tratar, como subcontratante, dados técnicos de ligação, como o endereço IP e a data do pedido, para entregar a página e proteger o serviço. Não lhe pedimos que use esses dados para publicidade. O prazo dos registos técnicos é o do contrato de alojamento e serve só segurança e diagnóstico.</p>
+    <h2>Menores</h2>
+    <p>O sítio não se dirige a menores de 18 anos. Não pedimos dados de menores. Se uma mensagem revelar que foi enviada por um menor, apagamo-la.</p>
     <h2>Os teus direitos</h2>
-    <p>Podes pedir acesso, retificação, apagamento, limitação e oposição, e apresentar reclamação à CNPD (<a href="https://www.cnpd.pt/">cnpd.pt</a>). Enquanto o contacto definitivo não estiver publicado, usa a página de contacto do modelo e assume que a mensagem ainda não sai do teu navegador.</p>
+    <p>Podes pedir acesso, retificação, apagamento, limitação e oposição. Quando o tratamento for automatizado e baseado no teu pedido ou no consentimento, podes pedir a portabilidade. Podes retirar um consentimento sem afetar o que já foi tratado. Respondemos no prazo de um mês, prorrogável nos termos do RGPD. Também podes reclamar à CNPD (<a href="https://www.cnpd.pt/">cnpd.pt</a>).</p>
   </article>`;
   return layout({
     path: "privacidade.html",
     title: "Política de privacidade do Farol Azul",
-    description: "O que o modelo do Farol Azul guarda no navegador, o que não recolhe e os direitos perante a CNPD.",
+    description: "Quem trata os dados do guiafarolazul.com, o que fica no navegador, o formulário de contacto, a ausência de pixels e os direitos perante a CNPD.",
     navKey: "",
     body
   });
@@ -537,44 +592,55 @@ function termos() {
     ${crumbs("termos.html", [["index.html", "Início"], ["termos.html", "Termos"]])}
     <p class="kicker">Uso do site</p>
     <h1>Termos.</h1>
-    <p>Ao usares o Farol Azul confirmas que tens 18 anos ou mais e que percebes que o site é informativo. Não criamos uma conta de jogo, não aceitamos o teu dinheiro e não prometemos ganhos.</p>
+    <p>Estes termos regem o uso de ${esc(publisher.domain)}. Quem o publica é ${editorName()}. Ao continuares, confirmas que tens 18 anos ou mais. Contacto do editor: <a href="mailto:${esc(publisher.email)}">${esc(publisher.email)}</a>. A identificação pública está na página <a href="sobre.html">Sobre</a>.</p>
+    <h2>O que este sítio faz</h2>
+    <p>É um guia editorial sobre casinos e apostas com licença do SRIJ em Portugal. Descreve licenças a partir do registo público e liga, com <code>rel="sponsored"</code>, aos domínios oficiais. Não abre conta de jogo, não aceita depósitos, não guarda saldos e não organiza apostas. Usar o guia não cria um contrato de jogo com o editor. O contrato de jogo, se o celebrares, é só com o operador que escolheres.</p>
+    <h2>Afiliado</h2>
+    <p>O editor pode receber uma comissão se te registares ou jogares através de uma ligação marcada como afiliada. Não pagas mais por isso. A comissão não compra uma licença que não exista, uma nota, uma estrela nem o primeiro lugar. A ordem publicada é alfabética. Um destaque pago, se algum dia existir, terá de trazer essa palavra no cartão. O detalhe está na página de divulgação de afiliados.</p>
     <h2>Informação</h2>
-    <p>As licenças estão resumidas a partir do registo público do SRIJ na data indicada em cada página. O registo pode mudar. Decisões de registo, depósito ou levantamento tomam-se com o texto do operador e com a ficha oficial, não só com este resumo. Não nos responsabilizamos por perdas de jogo, por campanhas que o operador altere, nem por suspensões de licença posteriores à consulta.</p>
-    <h2>Ligações</h2>
-    <p>Ligações para operadores podem ser de afiliado, como explicado na página de divulgação. O site de destino tem os seus próprios termos. Lê-os antes de aceitares um bónus.</p>
+    <p>As licenças estão resumidas a partir do registo público do SRIJ na data indicada em cada página. O registo pode mudar. Não publicamos valores de bónus que não estejam no operador, nem notas de teste próprio. Decisões de registo, depósito ou levantamento tomam-se com o texto do operador e com a ficha oficial, não só com este resumo.</p>
+    <h2>Responsabilidade</h2>
+    <p>Perdas de jogo são perdas no operador, não uma dívida do editor. Campanhas, prazos de levantamento e suspensões de licença posteriores à data da consulta são do operador e do regulador. Nada disto exclui responsabilidade que a lei portuguesa não permita excluir, incluindo dolo e danos pessoais. Não prometemos ganhos.</p>
+    <h2>Ligações externas</h2>
+    <p>Cada operador tem os seus termos e a sua política de privacidade. Lê-os antes de aceitares uma oferta. O editor não controla esses sítios depois do clique.</p>
     <h2>Propriedade</h2>
-    <p>O texto, o nome Farol Azul e os monogramas deste site são do projeto. Os nomes das marcas pertencem aos respetivos titulares e usam-se para identificar as salas comparadas.</p>
+    <p>O texto, o nome Farol Azul e os monogramas deste sítio são do editor. Os nomes das marcas pertencem aos respetivos titulares e usam-se para identificar as salas comparadas.</p>
     <h2>Lei</h2>
-    <p>O modelo foi pensado para leitores em Portugal e para o regime do SRIJ. Questões sobre o site, quando houver uma entidade jurídica identificada na página Sobre, seguem a lei portuguesa. Até lá, esta página descreve um projeto editorial, não um contrato com uma sociedade ainda por nomear.</p>
+    <p>O sítio dirige-se a pessoas em Portugal. Estes termos regem-se pela lei portuguesa, sem prejuízo das normas imperativas de proteção do consumidor no país de residência de quem lê. Um consumidor pode usar os tribunais que a lei do consumo lhe reserva.</p>
+    <h2>Alterações</h2>
+    <p>Se estes termos mudarem, a versão nova fica nesta página. O uso continuado depois da publicação vale como leitura da versão nova. Uma alteração não reescreve uma mensagem que já tenhas enviado.</p>
   </article>`;
   return layout({
     path: "termos.html",
     title: "Termos de uso do Farol Azul",
-    description: "Condições de uso do guia: informação editorial, 18+, sem operação de jogo e com remissão ao registo do SRIJ.",
+    description: "Condições de uso do guiafarolazul.com: guia editorial, 18+, afiliado identificado e sem operação de jogo.",
     navKey: "",
     body
   });
 }
 
 function contacto() {
+  const email = publisher.email;
   const body = `<article class="wrap prose">
     ${crumbs("contacto.html", [["index.html", "Início"], ["contacto.html", "Contacto"]])}
     <p class="kicker">Redação</p>
     <h1>Escrever ao Farol Azul.</h1>
     <p class="lede">Correções de licença, erros de domínio e pedidos sobre dados pessoais entram por aqui. Não tratamos de contas, levantamentos ou bónus de um operador: isso é com a sala onde jogaste.</p>
-    <form id="contact-form">
+    <p>Email da redação: <a href="mailto:${esc(email)}">${esc(email)}</a>.</p>
+    <form id="contact-form" action="mailto:${esc(email)}" method="post" enctype="text/plain" data-email="${esc(email)}">
       <div class="field"><label for="nome">Nome</label><input id="nome" name="nome" autocomplete="name" required></div>
       <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email" required></div>
       <div class="field"><label for="mensagem">Mensagem</label><textarea id="mensagem" name="mensagem" required></textarea></div>
-      <label class="checkline"><input type="checkbox" required> Confirmo que tenho 18 anos ou mais.</label>
-      <p><button class="btn primary" type="submit">Preparar mensagem</button></p>
+      <label class="checkline"><input type="checkbox" name="maior" value="sim" required> Confirmo que tenho 18 anos ou mais.</label>
+      <p><button class="btn primary" type="submit">Enviar mensagem</button></p>
     </form>
-    <p id="contact-sent" class="sent" role="status">Nada foi enviado. Este modelo não tem servidor de correio. Liga o formulário ao teu email antes de publicar e apaga este aviso quando a mensagem passar mesmo a sair.</p>
+    <p id="contact-sent" class="sent" role="status"></p>
+    <p>A mensagem segue para ${esc(email)}, para a redação responder. O que acontece a esses dados está na <a href="privacidade.html">política de privacidade</a>.</p>
   </article>`;
   return layout({
     path: "contacto.html",
     title: "Contacto da redação do Farol Azul",
-    description: "Contacto editorial do Farol Azul. Contas e levantamentos resolvem-se com o operador licenciado, não com este guia.",
+    description: "Contacto do editor do guiafarolazul.com. Contas e levantamentos resolvem-se com o operador licenciado, não com este guia.",
     navKey: "",
     body
   });
